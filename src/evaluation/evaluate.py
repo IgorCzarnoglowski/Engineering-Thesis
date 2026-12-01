@@ -6,7 +6,7 @@ import numpy as np
 from lifelines import CoxPHFitter
 
 
-DIRECTORY = '../../data/enriched'
+'''DIRECTORY = '../../data/enriched'
 DATA_ARRAY = []
 
 for file in os.listdir(DIRECTORY):
@@ -14,12 +14,13 @@ for file in os.listdir(DIRECTORY):
     DATA_ARRAY.append(pd.read_csv(file_path))
 
 compacted_data = pd.concat(DATA_ARRAY, ignore_index=True)
-
+'''
 
 def evaluate_spearman(df: pd.DataFrame):
+    spearman_results = {} 
     price_cols = ['initial price', '+5 min', '+10 min', '+15 min', '+30 min', '+60 min']
     minutes = [0, 5, 10, 15, 30, 60]
-    new_df = df.dropna(subset=['rate', '+60 min'])
+    new_df = df.dropna(subset=['rate', '+60 min']).copy()
     new_df[price_cols] = new_df[price_cols].ffill(axis=1)
     ret_cols = []
     for c, m in zip(price_cols[1:], minutes[1:]):
@@ -27,11 +28,13 @@ def evaluate_spearman(df: pd.DataFrame):
         new_df[col] = (new_df[c] / new_df['initial price'] - 1) * 100
         ret_cols.append(col)
     for c in ret_cols:
-        r, p = spearmanr(new_df['rate'], new_df[c])
-        print(c, round(r, 3), round(p, 4))
+        rate, p_val = spearmanr(new_df['rate'], new_df[c])
+        spearman_results[c] = (round(rate,4), round(p_val,4))
+    return pd.DataFrame(spearman_results.items(), columns=['ret', 'spearman'])
 
 
 def evaluate_directional_accuracy(df: pd.DataFrame):
+    directional_accuracy_results = {}
     price_cols = ['initial price', '+5 min', '+10 min', '+15 min', '+30 min', '+60 min']
     minutes = [5, 10, 15, 30, 60]
 
@@ -48,18 +51,19 @@ def evaluate_directional_accuracy(df: pd.DataFrame):
 
         acc = (pred == actual_up).mean()
         n = mask.sum()
-        print(f"ret_{m}m: {round(acc * 100, 1)}%  (n={n})")
+        directional_accuracy_results[f"ret_{m}m"] = acc
+    return directional_accuracy_results
 
 
 def evaluate_f1_macro(df: pd.DataFrame):
-    true = df["company_name"]
+    companies = df["company_name"]
     predicted = df["company_name_predicted"].fillna("Nan")
-    labels = sorted(true.dropna().unique())
+    labels = sorted(companies.dropna().unique())
 
-    f1_macro = f1_score(true, predicted, labels=labels, average='macro', zero_division=0)
-    print("Company breakdown:\n", classification_report(true, predicted, labels=labels, zero_division=0))
-    print("Macro F1:", f1_macro)
-    return f1_macro
+    f1_macro = f1_score(companies, predicted, labels=labels, average='macro', zero_division=0)
+    companies_breakdown = classification_report(companies, predicted, labels=labels, zero_division=0, output_dict=True)
+    companies_breakdown_df = pd.DataFrame(companies_breakdown).transpose()
+    return companies_breakdown_df, f1_macro
 
 
 def evaluate_transfer_entropy(df: pd.DataFrame):
@@ -81,8 +85,9 @@ def evaluate_transfer_entropy(df: pd.DataFrame):
     for i in range(1, len(price_cols[1:])):
         te = calculate_te(df, price_cols[i], price_cols[i+1])
         te_dict[price_cols[i]] = te
-    print("Wyniki dla transfer Entropy: ")
-    print(te_dict)
+    te_df = pd.DataFrame.from_dict(te_dict, orient='index', columns=['transfer_entropy'])
+    #print("Wyniki dla transfer Entropy: ")
+    #print(te_dict)
     # Shuffle data to check results
     df_shuffled = df.copy()
     counts = [0,0,0,0]
@@ -93,11 +98,9 @@ def evaluate_transfer_entropy(df: pd.DataFrame):
             te = calculate_te(df_shuffled, price_cols[j], price_cols[j+1])
             if te >= te_dict[price_cols[j]]:
                 counts[j-1] += 1
-    print("\n p-value dla Transfer entropy poszczególnych okienek czasowych: ")
-    for i in range(1, len(price_cols[1:])):
-        p_val = counts[i-1]/n
-        print(f"Okno {price_cols[i]} -> {price_cols[i+1]}:", p_val)
-    return te_dict
+    shuffle = {price_cols[i]: counts[i-1]/n for i in range(1, len(price_cols[1:]))}
+    shuffle_df = pd.DataFrame.from_dict(shuffle, orient='index', columns=['shuffle'])
+    return te_df, shuffle_df
 
 def calculate_te(df, y_past_col, y_future_col):
     p_cond_with_r =  pd.crosstab([df[y_past_col], df['rate']], df[y_future_col], normalize='index')
@@ -142,5 +145,3 @@ def evaluate_cox_hazard(df: pd.DataFrame):
 
 if __name__ == "__main__":
     pd.set_option('display.max_columns', None)
-    evaluate_cox_hazard(compacted_data)
-
