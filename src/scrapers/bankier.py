@@ -35,10 +35,19 @@ def gather_content(anchor):
     main_content_tag = page_content.find('article', class_='o-article')
     print(url)
 
+    if main_content_tag is None:
+        print(f"Pomijam, bo brak struktury artykułu : {url}")
+        return None
+
     title = main_content_tag.find('h1', class_='a-heading').text
     date = main_content_tag.find('span', class_='a-span').text
 
+
     article_text_content_tag = main_content_tag.find('section', class_='o-article-content')
+
+    if not all([title, date, article_text_content_tag]):
+        print(f"Pominięto (niekompletne dane): {url}")
+        return None
     text_paragraphs = article_text_content_tag.find_all('p')
 
     content = ' '.join(paragraph.text.replace('\n', ' ').replace('\r', ' ') for paragraph in text_paragraphs)
@@ -64,7 +73,9 @@ def scraping(cutoff):
                     break_flag = True
                     break
                 else:
-                    all_data.append(gather_content(anchor))
+                    article_data = gather_content(anchor)
+                    if article_data is None:
+                        continue
             else:
                 print(article)
                 print('No anchor for this news (Bankier)')
