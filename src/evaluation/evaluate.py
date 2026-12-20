@@ -1,6 +1,5 @@
 from scipy.stats import spearmanr
 import pandas as pd
-import os
 from sklearn.metrics import classification_report, f1_score
 import numpy as np
 from lifelines import CoxPHFitter
@@ -50,7 +49,6 @@ def evaluate_directional_accuracy(df: pd.DataFrame):
         actual_up = ret[mask] > 0
 
         acc = (pred == actual_up).mean()
-        n = mask.sum()
         directional_accuracy_results[f"ret_{m}m"] = acc
     return directional_accuracy_results
 
