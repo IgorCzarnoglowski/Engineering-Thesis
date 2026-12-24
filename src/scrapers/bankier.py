@@ -74,6 +74,7 @@ def scraping(cutoff):
                     break
                 else:
                     article_data = gather_content(anchor)
+                    all_data.append(all_data)
                     if article_data is None:
                         continue
             else:
