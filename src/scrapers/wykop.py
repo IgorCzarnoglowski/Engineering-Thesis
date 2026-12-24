@@ -1,13 +1,17 @@
 import requests
 import pandas as pd
 from datetime import datetime, timedelta
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
 
 
 def get_data(cutoff):
     url = 'https://wykop.pl/api/v3/auth'
     data = {
-        'key': 'w5e64b789f84f9dade6f1cc93cae52fb80',
-        'secret': '9a5dd04db73ab3315461138e5c51342c'
+        'key': os.getenv('WYKOP_API_KEY'),
+        'secret': os.getenv('WYKOP_SECRET'),
     }
 
     response = requests.post(
